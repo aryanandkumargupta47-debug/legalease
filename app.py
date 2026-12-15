@@ -1,0 +1,77 @@
+import streamlit as st
+import core
+
+st.set_page_config(page_title="LegalEase Bengaluru", page_icon="⚖️", layout="centered")
+st.markdown("""<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada:wght@400;700&display=swap');
+h1,h2,h3,p,label,li,button{font-family:'Noto Sans Kannada',sans-serif}
+.flag{height:10px;background:linear-gradient(#ffcd00 50%,#c8102e 50%);border-radius:2px}
+</style><div class="flag"></div>""", unsafe_allow_html=True)
+
+lang = "kn" if st.sidebar.radio("Language / ಭಾಷೆ", ["English", "ಕನ್ನಡ"]) == "ಕನ್ನಡ" else "en"
+def t(en, kn): return kn if lang == "kn" else en
+
+st.title("LegalEase")
+st.write(t("Find the permits your Bengaluru business needs.", "ನಿಮ್ಮ ಬೆಂಗಳೂರಿನ ವ್ಯಾಪಾರಕ್ಕೆ ಬೇಕಾದ ಪರವಾನಗಿಗಳನ್ನು ತಿಳಿಯಿರಿ."))
+st.sidebar.info(t("Guidance only, not legal advice. Nothing you type is saved by this app. With AI on, chat messages go to Google Gemini, so do not enter Aadhaar, PAN or other private details.",
+                  "ಇದು ಮಾಹಿತಿ ಮಾತ್ರ, ಕಾನೂನು ಸಲಹೆಯಲ್ಲ. ಈ ಆ್ಯಪ್ ಏನನ್ನೂ ಉಳಿಸುವುದಿಲ್ಲ. AI ಬಳಸುವಾಗ ಸಂದೇಶಗಳು Google Gemini ಗೆ ಹೋಗುತ್ತವೆ; ಆಧಾರ್, ಪ್ಯಾನ್ ನಮೂದಿಸಬೇಡಿ."))
+st.sidebar.caption(t("Information checked: ", "ಮಾಹಿತಿ ಪರಿಶೀಲನೆ: ") + core.VERIFIED)
+
+tab1, tab2, tab3 = st.tabs([t("Check eligibility", "ಅರ್ಹತೆ ಪರಿಶೀಲನೆ"), t("Ask the assistant", "ಸಹಾಯಕನನ್ನು ಕೇಳಿ"), t("Legal help", "ಕಾನೂನು ನೆರವು")])
+
+with tab1:
+    with st.form("f"):
+        kind = st.selectbox(t("Business type", "ವ್ಯಾಪಾರದ ಬಗೆ"), list(core.TYPES), format_func=lambda k: core.TYPES[k][lang])
+        age = st.number_input(t("Your age", "ನಿಮ್ಮ ವಯಸ್ಸು"), 1, 100, 21)
+        turnover = st.number_input(t("Expected yearly turnover (₹ lakh)", "ನಿರೀಕ್ಷಿತ ವಾರ್ಷಿಕ ವಹಿವಾಟು (₹ ಲಕ್ಷ)"), 0.0, 100000.0, 10.0)
+        workers = st.number_input(t("Number of employees", "ನೌಕರರ ಸಂಖ್ಯೆ"), 0, 10000, 2)
+        osh = st.checkbox(t("Already registered under the OSH Code", "OSH ಸಂಹಿತೆಯಡಿ ಈಗಾಗಲೇ ನೋಂದಾಯಿಸಲಾಗಿದೆ"))
+        proof = st.checkbox(t("I have a rent agreement or property proof", "ನನ್ನ ಬಳಿ ಬಾಡಿಗೆ ಕರಾರು ಅಥವಾ ಆಸ್ತಿ ಪುರಾವೆ ಇದೆ"))
+        go = st.form_submit_button(t("Show my permits", "ನನ್ನ ಪರವಾನಗಿ ತೋರಿಸಿ"), type="primary")
+    if go:
+        status, result = core.assess(kind, age, turnover, workers, proof, osh)
+        if status == "ineligible":
+            st.error(t("You must be 18 or older to apply in your own name.", "ನಿಮ್ಮ ಹೆಸರಿನಲ್ಲಿ ಅರ್ಜಿ ಸಲ್ಲಿಸಲು 18 ವರ್ಷ ತುಂಬಿರಬೇಕು."))
+        elif status == "more_info":
+            st.warning(t("Arrange premises proof before applying.", "ಅರ್ಜಿ ಸಲ್ಲಿಸುವ ಮೊದಲು ಸ್ಥಳದ ಪುರಾವೆ ಸಿದ್ಧಪಡಿಸಿ."))
+        else:
+            st.success(t("You appear eligible to apply. The authority makes the final decision.", "ನೀವು ಅರ್ಜಿ ಸಲ್ಲಿಸಲು ಅರ್ಹರಂತೆ ಕಾಣುತ್ತೀರಿ. ಅಂತಿಮ ನಿರ್ಧಾರ ಪ್ರಾಧಿಕಾರದ್ದು."))
+        label = {"needed": t("Needed", "ಅಗತ್ಯ"), "check": t("Check if it applies", "ಅನ್ವಯವೇ ಪರಿಶೀಲಿಸಿ"), "no": t("Not needed on these answers", "ಈ ಉತ್ತರಗಳ ಪ್ರಕಾರ ಬೇಡ")}
+        report = []
+        for k, v in result.items():
+            p = core.PERMITS[k]
+            with st.expander(f"{p['name'][lang]}: {label[v]}", expanded=v == "needed"):
+                st.write(p["steps"][lang])
+                st.write("**" + t("Documents", "ದಾಖಲೆಗಳು") + ":** " + p["docs"][lang])
+                st.link_button(t("Open official portal", "ಅಧಿಕೃತ ಪೋರ್ಟಲ್ ತೆರೆಯಿರಿ"), p["url"])
+            report.append(f"{p['name'][lang]}: {label[v]}\n{p['docs'][lang]}\n{p['url']}\n")
+        if report:
+            st.download_button(t("Download checklist", "ಪರಿಶೀಲನಾ ಪಟ್ಟಿ ಡೌನ್‌ಲೋಡ್"), "\n".join(report), "checklist.txt")
+
+with tab2:
+    try:
+        key = st.secrets.get("GEMINI_API_KEY")
+    except Exception:
+        key = None
+    msgs = st.session_state.setdefault("msgs", [])
+    box = st.container(height=380)
+    for m in msgs:
+        box.chat_message(m["role"]).markdown(m["content"])
+    q = st.chat_input(t("Example: I want to open a bakery", "ಉದಾ: ನಾನು ಬೇಕರಿ ತೆರೆಯಬೇಕು"), max_chars=600)
+    if q:
+        if sum(m["role"] == "user" for m in msgs) >= 20:
+            st.warning(t("Chat limit reached. Refresh to start again.", "ಚಾಟ್ ಮಿತಿ ತಲುಪಿದೆ. ಪುಟ ರಿಫ್ರೆಶ್ ಮಾಡಿ."))
+        else:
+            msgs.append({"role": "user", "content": q})
+            with st.spinner("..."):
+                msgs.append({"role": "assistant", "content": core.answer(msgs, lang, key)})
+            st.rerun()
+
+with tab3:
+    st.write(t("For disputes, notices or rejected applications, contact official legal aid. Free services depend on eligibility.",
+               "ವಿವಾದ, ನೋಟಿಸ್ ಅಥವಾ ತಿರಸ್ಕೃತ ಅರ್ಜಿಗಳಿಗೆ ಅಧಿಕೃತ ಕಾನೂನು ನೆರವು ಸಂಪರ್ಕಿಸಿ. ಉಚಿತ ಸೇವೆ ಅರ್ಹತೆಯ ಮೇಲೆ ಅವಲಂಬಿತ."))
+    for name, phone, url in core.LAWYERS:
+        with st.container(border=True):
+            st.subheader(phone)
+            st.write(name)
+            st.link_button(t("Website", "ಜಾಲತಾಣ"), url)
