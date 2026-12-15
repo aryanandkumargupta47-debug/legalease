@@ -3,6 +3,7 @@ import os
 import requests
 
 VERIFIED = "15 December 2026"
+LAST_ERR = "no AI call tried yet"
 
 def b(en, kn):
     return {"en": en, "kn": kn}
@@ -78,8 +79,10 @@ def offline_answer(q, lang):
 def answer(history, lang, key=None):
     """Chatbot: Gemini with Google Search. Falls back to offline answers on any failure."""
     q = history[-1]["content"][:600]
-    key = key or os.getenv("GEMINI_API_KEY")
+    global LAST_ERR
+    key = (key or os.getenv("GEMINI_API_KEY") or "").strip()
     if not key:
+        LAST_ERR = "GEMINI_API_KEY is not set on the server"
         return offline_answer(q, lang)
     kb = "\n".join(f"{p['name']['en']}: {p['steps']['en']} Documents: {p['docs']['en']} {p['url']}" for p in PERMITS.values())
     helpl = "; ".join(f"{n}: {p}" for n, p, _ in LAWYERS)
@@ -112,7 +115,11 @@ def answer(history, lang, key=None):
             if links:
                 text += "\n\n**" + ("ಮೂಲಗಳು" if lang == "kn" else "Sources") + ":**\n" + "\n".join(f"- [{v}]({k})" for k, v in links.items())
             if text:
+                LAST_ERR = "none, AI working"
                 return text
-        except Exception:
+        except Exception as ex:
+            resp = getattr(ex, "response", None)
+            LAST_ERR = f"{type(ex).__name__}: {(resp.text if resp is not None else str(ex))[:300]}"
+            print("GEMINI ERROR", LAST_ERR, flush=True)
             continue
     return offline_answer(q, lang)

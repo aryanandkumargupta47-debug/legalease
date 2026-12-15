@@ -1,4 +1,4 @@
-import time, collections
+import os, time, collections
 from pathlib import Path
 from typing import Literal
 from fastapi import FastAPI, HTTPException, Request
@@ -45,6 +45,10 @@ class Applicant(BaseModel):
 @app.get("/")
 def home():
     return FileResponse(Path(__file__).parent / "index.html")
+
+@app.get("/api/health")
+def health():
+    return {"ai_key_set": bool(os.getenv("GEMINI_API_KEY", "").strip()), "last_error": core.LAST_ERR}
 
 @app.get("/api/meta")
 def meta():
